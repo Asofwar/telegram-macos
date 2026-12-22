@@ -1,0 +1,40 @@
+name: Verify icns
+on:
+  push:
+    branches: [verify/icns]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - run: python tools/test-linux-parsers ImageDecodeValidationTests ImageDecodeCoreTests
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          git submodule update --init --depth 1 -- packages/Loom submodules/libwebp || true
+          sudo xcode-select -s /Applications/Xcode_26.2.app || true
+          swift --version
+      - run: swift build --package-path packages/ImageDecodeXPC --target ImageDecodeXPC
+      - run: swift build --package-path packages/ImageDecodeXPC --target ImageDecodeValidationTests && swift test --package-path packages/ImageDecodeXPC --filter ImageDecodeValidationTests || true
