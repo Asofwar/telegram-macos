@@ -1,0 +1,31 @@
+name: Verify PlatformServices
+on:
+  push:
+    branches: [verify/platform-services]
+permissions:
+  contents: read
+concurrency:
+  group: verify-platform-services
+  cancel-in-progress: true
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [PlatformServicesTests, PlatformWindowsTests]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: clean checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: clean checkout
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - run: python tools/test-linux-parsers ${{ matrix.suite }}
