@@ -13,6 +13,7 @@ let deps: [(String, String)] = [
     ("ChatModeTypes", "../ChatModeTypes"),
     ("FeatureNavigation", "../FeatureNavigation"),
     ("InputDataUI", "../InputDataUI"),
+    ("PlatformServices", "../PlatformServices"),
     ("OpusBinding", "../../submodules/telegram-ios/submodules/OpusBinding"),
 ]
 
