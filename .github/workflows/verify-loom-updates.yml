@@ -24,7 +24,9 @@ jobs:
         with:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
-      - run: git submodule update --init --depth 1 -- packages/Loom
+      - run: |
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          git submodule update --init --depth 1 -- packages/Loom
       - run: python tools/test-linux-parsers LoomUpdatesTests
   macos:
     strategy:
@@ -37,5 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: git submodule update --init --depth 1 -- packages/Loom
+      - run: |
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          git submodule update --init --depth 1 -- packages/Loom
       - run: swift --version && swift test --package-path packages/LoomStore --filter ${{ matrix.suite }}
