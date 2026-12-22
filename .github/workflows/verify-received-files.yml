@@ -1,0 +1,30 @@
+name: Verify received files on macOS
+on:
+  push:
+    branches: [verify/received-files]
+permissions:
+  contents: read
+concurrency:
+  group: verify-received-files
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --depth 1 -- packages/Loom
+      - run: sudo xcode-select -s /Applications/Xcode_26.2.app
+      - run: xcodebuild -version && swift --version
+      - name: File panel code on PlatformServices alone
+        run: |
+          mkdir -p "$RUNNER_TEMP/checks" && cp -R .verify/panels "$RUNNER_TEMP/checks/panels"
+          bash "$RUNNER_TEMP/checks/panels/prepare.sh" "$PWD/packages"
+          swift test --package-path "$RUNNER_TEMP/checks/panels"
+      - name: Mac panels
+        if: ${{ !cancelled() }}
+        run: swift test --package-path packages/PlatformMac --filter MacPlatformTests
