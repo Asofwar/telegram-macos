@@ -27,5 +27,3 @@ jobs:
           git checkout -q FETCH_HEAD
       - run: swift --version && swift build --build-tests --package-path packages/RichTextEditorViews 2>&1 | tee build.log | tail -80; exit ${PIPESTATUS[0]}
       - run: swift test --skip-build --package-path packages/RichTextEditorViews --filter SyntaxHighlightTests
-      - if: always()
-        run: swift test --skip-build --package-path packages/RichTextEditorViews 2>&1 | grep -E 'error:|Executed|failed' | tail -40
