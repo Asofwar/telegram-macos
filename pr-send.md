@@ -59,7 +59,7 @@ The Windows fixes have no pictures. Results with the packaged client on Windows 
 ## Confirmation
 
 **Tested on Linux x64 (Swift 6.2.3), with this branch on `loom` 8e4373c0**
-- Staged from scratch and built. `ClientUploadsTests` (15, new), `ClientDownloadsTests` (26) and `ClientAppTests` (7) pass without a server. The upload tests then passed 60 runs in a row. `ImageDecodeIsolatedTests` (10) and the 9 unit tests of the media crate pass.
+- Staged and built. `ClientUploadsTests` (15, new), `ClientDownloadsTests` (26) and `ClientAppTests` (7) pass without a server. The upload tests then passed 60 runs in a row. `ImageDecodeIsolatedTests` (10) and the 9 unit tests of the media crate pass.
 - The `--sample --shot` run ends with exit code 0 and draws the chat list, an open chat and the composer with the paper clip.
 - In a real X11 window with sample chats: attached with the file dialog, sent with a caption, cancelled a photo and a document and checked that their copies were gone from the disk, removed a file from the row, switched chats during an edit, and repeated an upload in a copy-protected chat. Also tried 48 and 108 megapixel photos, a 16384 × 2000 panorama, an empty file, an unreadable one and one over 2 GB. For these checks the client had the xdg portal file dialogs, which are not in this PR.
 - `lint-portable`, `lint-platform`, `lint-native-ui`, `lint-libraries`, `lint-deps`, `lint-skin-coverage`, `lint-skin-branches` and `lint-screen-registrations` pass. `lint-swift-size` is over its ceiling on `loom` already.
