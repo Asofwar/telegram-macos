@@ -58,13 +58,13 @@ The Windows fixes have no pictures. Results with the packaged client on Windows 
 
 ## Confirmation
 
-**Tested on Linux x64 (Swift 6.2.3), with this branch on `loom` 1473e982**
-- Staged and built. `ClientUploadsTests` (15, new), `ClientDownloadsTests` (26) and `ClientAppTests` (7) pass without a server. The upload tests then passed 60 runs in a row. `ImageDecodeIsolatedTests` (10) and the 9 unit tests of the media crate pass.
+**Tested on Linux x64 (Swift 6.2.3), with this branch on `loom` 3174723a, which includes #2305**
+- Staged and built. `ClientUploadsTests` (15, new), `ClientDownloadsTests` (26), `ClientAppTests` (7) and `ClientDocumentTests` (1) pass without a server. The upload tests passed 60 runs in a row. `ImageDecodeIsolatedTests` (10) and the 9 unit tests of the media crate pass.
 - The `--sample --shot` run ends with exit code 0 and draws the chat list, an open chat and the composer with the paper clip.
-- In a real X11 window with sample chats: attached with the file dialog, sent with a caption, cancelled a photo and a document and checked that their copies were gone from the disk, removed a file from the row, switched chats during an edit, and repeated an upload in a copy-protected chat. Also tried 48 and 108 megapixel photos, a 16384 × 2000 panorama, an empty file, an unreadable one and one over 2 GB. For these checks the client had the xdg portal file dialogs, which are not in this PR.
-- `lint-deps`, `lint-platform`, `lint-native-ui`, `lint-libraries`, `lint-skin-coverage`, `lint-skin-branches` and `lint-screen-registrations` pass. `lint-portable` (its baseline doesn't add up) and `lint-swift-size` already fail on `loom` 1473e982 without this branch.
+- In a real X11 window with sample chats, before the rebase onto #2305: attached with the file dialog, sent with a caption, cancelled a photo and a document and checked that their copies were gone from the disk, removed a file from the row, switched chats during an edit, and repeated an upload in a copy-protected chat. Also tried 48 and 108 megapixel photos, a 16384 × 2000 panorama, an empty file, an unreadable one and one over 2 GB. For these checks the client had the xdg portal file dialogs, which are not in this PR.
+- `lint-deps`, `lint-platform`, `lint-native-ui`, `lint-libraries`, `lint-skin-coverage`, `lint-skin-branches` and `lint-screen-registrations` pass. `lint-portable` (its baseline doesn't add up) and `lint-swift-size` already fail on `loom` without this branch.
 
-**Tested on Windows 11 x64 (Swift 6.2.3), with the same client code on `loom` 8e4373c0**
+**Tested on Windows 11 x64 (Swift 6.2.3), before the rebase onto #2305**
 - `stage.py` works and `--save` leaves `client.patch` unchanged. All 48 tests pass with none skipped (`ClientAppTests` 8, `ClientDownloadsTests` 25, `ClientUploadsTests` 15), and so do the 10 tests of `ImageDecodePortable`. `package.py --smoke` passes. The zip, unpacked in an empty folder, started 5 times with exit code 0 and left no process or AppContainer profile behind.
 - In the packaged client (`--sample`), files were dropped on an open chat through OLE by a small test program, with the same data object that Explorer gives. A JPEG, a PDF and a text file dropped together show a thumbnail and two tiles with name and size. Sent with a caption, only the first message has it. The cross removes each message, and its local copy disappears.
 - Read-only files and a file with a non-Latin name can be removed, or sent and cancelled. Nothing stays in the outgoing folder, and the originals keep their content and attributes. A 3000 × 100 JPEG asks before it is attached. The paper clip says to drop the files.
@@ -79,6 +79,7 @@ The Windows fixes have no pictures. Results with the packaged client on Windows 
 - When the client is closed with files that weren't sent, their copies stay until the next start.
 - Not connected: albums, pasting a picture, sizes and thumbnails of videos, secret chats and replacing the media of a sent message.
 - The media crate's `decode_fixtures` test fails here on `sample.webm`, because this build has no VP9. The PR doesn't touch that decoder.
+- Since #2305, `stage.py --save` leaves the two sign-in pages out of `client.patch`, because it skips everything under `app/`. This PR keeps both sections and doesn't change `--save`.
 - An AppContainer profile can still stay when the client crashes, is ended by force or Windows signs out. A time zone that changes while the client runs is noticed after a restart.
 - The Mac app was not built, because it needs private sources. Windows ARM64 was not tested.
 
