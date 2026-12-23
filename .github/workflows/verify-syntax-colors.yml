@@ -25,5 +25,24 @@ jobs:
           git fetch -q --depth 1 --filter=blob:none origin 9dc6a9106a16162e6935e90f8ee39864e4bfd2b1
           git sparse-checkout set submodules third-party build-system
           git checkout -q FETCH_HEAD
+      - run: |
+          cat > packages/TelegramTheme/Package.swift <<'EOF'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(
+              name: "TelegramTheme",
+              platforms: [.macOS(.v10_13)],
+              products: [.library(name: "ThemeInk", targets: ["ThemeInk"])],
+              dependencies: [
+                  .package(name: "Loom", path: "../Loom"),
+                  .package(name: "LoomTelegram", path: "../LoomTelegram"),
+              ],
+              targets: [
+                  .target(name: "ThemeInk",
+                          dependencies: [.product(name: "LoomCoreShared", package: "Loom"), .product(name: "LoomUI", package: "Loom")],
+                          exclude: ["Loom"],
+                          plugins: [.plugin(name: "LoomScreensPlugin", package: "LoomTelegram")]),
+              ])
+          EOF
       - run: swift --version && swift build --build-tests --package-path packages/RichTextEditorViews 2>&1 | tee build.log | tail -80; exit ${PIPESTATUS[0]}
       - run: swift test --skip-build --package-path packages/RichTextEditorViews --filter SyntaxHighlightTests
