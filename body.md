@@ -1,6 +1,6 @@
 Closes #2661.
 
-**Security: a risky file without a name opened with no warning.** The app warns before it opens a file such as an APK, SVG, 7z, RAR or DMG. If the file arrives without a name, the warning looks up its type in `Resources/data/mime-types.txt`, and these types weren't there. A sender could skip the warning by leaving the name out. Now all of them are recognized by their type.
+**Security: a risky file without a name opened with no warning.** The app warns before it opens a file such as an APK, SVG, 7z, RAR or DMG. If the file arrives without a name, the warning looks up its type in `Resources/data/mime-types.txt`, and these types weren't there. A sender could skip the warning by leaving the name out. Lockdown Mode decides by the same check (`needsPreviewWarning`), so its rule for risky files missed them too. Now all of them are recognized by their type.
 
 A document can arrive without a file name; bots often send them that way. The app then takes the extension from the same table, and it had no entry for most current types.
 
