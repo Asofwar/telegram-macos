@@ -1,0 +1,138 @@
+name: Verify portable client on Windows ARM64
+on:
+  push:
+    branches: ['verify/portable-client-arm64']
+permissions:
+  contents: read
+concurrency:
+  group: verify-portable-client-arm64
+  cancel-in-progress: true
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: arm64, os: windows-11-arm, swift: 6.2.3 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf true && git config --global core.longpaths true && git config --global core.symlinks false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-${{ matrix.swift }}-release
+          swift-build: ${{ matrix.swift }}-RELEASE
+          build_arch: arm64
+      - name: Sources
+        run: |
+          git config submodule.packages/Loom.url https://github.com/TelegramMessenger/Loom.git
+          git submodule update --init -- packages/Loom
+          rm -rf submodules/telegram-ios
+          git clone -q --filter=blob:none --no-checkout --single-branch -b loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS submodules/telegram-ios
+          cd submodules/telegram-ios
+          git checkout -q 9dc6a9106a16162e6935e90f8ee39864e4bfd2b1
+          git submodule update --init --depth 1 -- third-party/mtproto-engine
+          cd ../..
+          python - <<'P'
+          from pathlib import Path
+          path = Path("submodules/telegram-ios/submodules/Postbox/Sources/TimeBasedCleanup.swift")
+          text = path.read_bytes().decode().replace("\r\n", "\n")
+          for old, new in (("    var fd: Int32 = 0\n", ""), ("    while fd < maxFd {\n", "    for fd in 0 ..< maxFd {\n"), ("        }\n        \n        fd += 1\n    }\n", "        }\n    }\n")):
+              assert text.count(old) == 1, old
+              text = text.replace(old, new)
+          path.write_bytes(text.replace("\n", "\r\n").encode())
+          P
+          git ls-files --eol tools/portable-client/Patches/client.patch
+          tar xzf verify/generated-sources.tar.gz -C submodules/telegram-ios
+      - name: Versions
+        run: |
+          python -VV; python -c "import platform; print(platform.machine())"
+          swift --version; rustc -vV; rustup show; df -h . | tail -1
+      - name: Runtime DLLs
+        shell: pwsh
+        run: |
+          mkdir C:\h\out | Out-Null
+          'import Foundation; print("hello from", ProcessInfo.processInfo.operatingSystemVersionString)' | Set-Content C:\h\hello.swift
+          swiftc C:\h\hello.swift -o C:\h\hello.exe
+          if ($LASTEXITCODE) { exit 1 }
+          copy C:\h\hello.exe C:\h\out
+          @'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, "tools/portable-client")
+          import package
+          architecture, folders = package.swift_target()
+          print(architecture, folders)
+          for library in sorted(Path(folders[0]).glob("*.dll")):
+              print(package.executable(library)[0], library.name)
+          output = Path("C:/h/out")
+          package.collect_runtime(output, architecture, [*folders, *filter(None, os.environ["PATH"].split(os.pathsep))], package.visual_cpp_folders(architecture), package.system_folder())
+          print("COPIED", sorted((path.name, package.executable(path)[0]) for path in output.iterdir()))
+          '@ | Set-Content C:\h\check.py
+          python -B C:\h\check.py
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          C:\h\out\hello.exe
+          exit $LASTEXITCODE
+      - uses: actions/cache/restore@v4
+        with: { path: 'C:\s\tree', key: "client-${{ matrix.name }}-${{ github.run_id }}", restore-keys: "client-${{ matrix.name }}-" }
+      - name: Stage
+        shell: pwsh
+        run: |
+          python -B tools/portable-client/stage.py C:\s
+          if ($LASTEXITCODE) { exit 1 }
+          python -B tools/portable-client/stage.py --save C:\s
+          if ($LASTEXITCODE) { exit 1 }
+          git status --short
+          git diff --stat -- tools
+          git diff --exit-code --quiet -- tools/portable-client/Patches/client.patch
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Tree digest
+        run: |
+          python - <<'P'
+          import hashlib
+          from collections import defaultdict
+          from pathlib import Path
+          root = Path("C:/s/tree")
+          files = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+          Path("tree.txt").write_bytes("".join(f"{hashlib.sha256(d).hexdigest()} {n}\n" for n, d in sorted(files.items())).encode())
+          folders = defaultdict(list)
+          for name, data in sorted(files.items()):
+              folders["/".join(name.split("/")[:-1][:3])].append(name.encode() + hashlib.sha256(data).digest())
+          for folder, parts in sorted(folders.items()):
+              print("DIGEST", len(parts), hashlib.sha256(b"".join(parts)).hexdigest()[:12], folder)
+          print("DIGEST", len(files), hashlib.sha256(b"".join(n.encode() + hashlib.sha256(d).digest() for n, d in sorted(files.items()))).hexdigest(), "total")
+          P
+      - uses: actions/upload-artifact@v4
+        with: { name: "tree-${{ matrix.name }}", path: tree.txt }
+      - name: Unit tests
+        run: python -B -m unittest discover -s tools/portable-client -p 'test_*.py' -v
+      - name: Package
+        shell: pwsh
+        run: |
+          rm -r -fo C:\s\cache\lean-* -ErrorAction SilentlyContinue
+          cd C:\s\tree
+          python -B package.py C:\out\Telegram-windows-${{ matrix.name }} --smoke
+          exit $LASTEXITCODE
+      - uses: actions/cache/save@v4
+        if: failure()
+        with: { path: 'C:\s\tree', key: "client-${{ matrix.name }}-${{ github.run_id }}" }
+      - name: Screenshot from the unpacked zip without Swift
+        if: always()
+        shell: pwsh
+        run: |
+          Expand-Archive C:\out\Telegram-windows-${{ matrix.name }}.zip C:\clean
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $app = Get-Item C:\clean\*\ClientApp.exe
+          & $app --root C:\clean-data --sample --wait 10 --shot C:\clean\shot.png | Out-Default
+          Get-Item C:\clean\shot.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shot-${{ matrix.name }}", path: 'C:\clean\shot.png' }
