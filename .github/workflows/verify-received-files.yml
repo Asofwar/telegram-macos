@@ -27,4 +27,6 @@ jobs:
           swift test --package-path "$RUNNER_TEMP/checks/panels"
       - name: Mac panels
         if: ${{ !cancelled() }}
-        run: swift test --package-path packages/PlatformMac --filter MacPlatformTests
+        run: |
+          sed -i '' 's/\.macOS(\.v10_13)/.macOS("12.0")/' packages/PlatformMac/Package.swift
+          swift test --package-path packages/PlatformMac --filter MacPlatformTests
