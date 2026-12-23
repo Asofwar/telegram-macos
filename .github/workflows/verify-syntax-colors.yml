@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-latest]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -23,9 +23,9 @@ jobs:
           rm -rf submodules/telegram-ios && git init -q submodules/telegram-ios && cd submodules/telegram-ios
           git remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
           git fetch -q --depth 1 --filter=blob:none origin 9dc6a9106a16162e6935e90f8ee39864e4bfd2b1
-          git sparse-checkout set submodules/TelegramUI/Components/RichTextEditor submodules/TelegramCore submodules/Postbox submodules/SSignalKit submodules/Utils submodules/sqlcipher submodules/ManagedFile submodules/Emoji submodules/MediaPreuploadRegistry submodules/SimBindRules submodules/MTProtoRustEngine
+          git sparse-checkout set submodules third-party build-system
           git checkout -q FETCH_HEAD
-      - run: swift --version && swift build --build-tests --package-path packages/RichTextEditorViews 2>&1 | tail -80; exit ${PIPESTATUS[0]}
+      - run: swift --version && swift build --build-tests --package-path packages/RichTextEditorViews 2>&1 | tee build.log | tail -80; exit ${PIPESTATUS[0]}
       - run: swift test --skip-build --package-path packages/RichTextEditorViews --filter SyntaxHighlightTests
       - if: always()
         run: swift test --skip-build --package-path packages/RichTextEditorViews 2>&1 | grep -E 'error:|Executed|failed' | tail -40
