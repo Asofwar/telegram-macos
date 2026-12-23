@@ -6,8 +6,8 @@ import TelegramCore
 import SwiftSignalKit
 import ThemeSettings
 import TelegramUtils
-import ImageIO
 import Foundation
+import PlatformServices
 import ApiCredentials
 
 enum WallpaperCacheSource : Equatable {
@@ -106,14 +106,20 @@ private func darkWallpaperImage(_ image: CGImage, intensity: CGFloat, isPattern:
     return context.makeImage()
 }
 
+private func darkWallpaperData(_ image: CGImage, isPattern: Bool) -> Data? {
+    if image.bitmapInfo.contains(.floatComponents) { return Platform.current.tiffData(image) }
+    if isPattern { return Platform.current.pngData(image) }
+    return Platform.current.jpegThumbnail(image, maximumPixelSize: max(image.width, image.height), quality: 0.7)
+}
+
 func imageChannelDepth(atPath path: String) -> Int? {
     if let header = MediaBoxContent.read(path: path, offset: 0, count: 33), let depth = pngHeaderChannelDepth(header) {
         return depth
     }
-    guard let data = MediaBoxContent.read(path: path), let source = remoteImageSourceCreateWithData(data as CFData, nil), let properties = remoteImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else {
+    guard let data = MediaBoxContent.read(path: path), let source = remoteImageSourceCreateWithData(data as CFData, nil), let properties = remoteImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else {
         return nil
     }
-    return properties[kCGImagePropertyDepth] as? Int
+    return properties["Depth"] as? Int
 }
 
 func pngHeaderChannelDepth(_ header: Data) -> Int? {
@@ -133,15 +139,10 @@ func rewritePNGWithEightBitChannels(atPath path: String) -> Bool {
     guard let data = MediaBoxContent.read(path: path), let image = isolatedCGImage(data: data, preservingSourceColorSpace: true), !image.bitmapInfo.contains(.floatComponents) else {
         return false
     }
-    let encoded = NSMutableData()
-    guard let destination = CGImageDestinationCreateWithData(encoded as CFMutableData, kUTTypePNG, 1, nil) else {
+    guard let encoded = Platform.current.pngData(imageWithEightBitChannels(image) ?? image) else {
         return false
     }
-    CGImageDestinationAddImage(destination, imageWithEightBitChannels(image) ?? image, nil)
-    guard CGImageDestinationFinalize(destination) else {
-        return false
-    }
-    return MediaBoxContent.write(encoded as Data, to: path)
+    return MediaBoxContent.write(encoded, to: path)
 }
 
 @discardableResult
@@ -191,22 +192,8 @@ func moveWallpaperToCache(path: String, resource: TelegramMediaResource, setting
             
             let intense = CGFloat(abs(settings.intensity ?? 0)) / 100
             let isPattern = settings.colors.count > 1
-            let cgImage = darkWallpaperImage(image, intensity: intense, isPattern: isPattern)
-            var type: CFString = isPattern ? kUTTypePNG : kUTTypeJPEG
-            if cgImage?.bitmapInfo.contains(.floatComponents) == true { type = kUTTypeTIFF }
-            let darkData = NSMutableData()
-            if let image = cgImage, let colorDestination = CGImageDestinationCreateWithData(darkData as CFMutableData, type, 1, nil) {
-                CGImageDestinationSetProperties(colorDestination, [:] as CFDictionary)
-                
-                let colorQuality: Float = 0.7
-                
-                let options = NSMutableDictionary()
-                options.setObject(colorQuality as NSNumber, forKey: kCGImageDestinationLossyCompressionQuality as NSString)
-                
-                CGImageDestinationAddImage(colorDestination, image, options as CFDictionary)
-                if CGImageDestinationFinalize(colorDestination) {
-                    MediaBoxContent.write(darkData as Data, to: darkUrl.path)
-                }
+            if let dark = darkWallpaperImage(image, intensity: intense, isPattern: isPattern), let data = darkWallpaperData(dark, isPattern: isPattern) {
+                MediaBoxContent.write(data, to: darkUrl.path)
             }
         }
         
