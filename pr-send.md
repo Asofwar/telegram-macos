@@ -20,7 +20,7 @@ Closes #2140, #2264 and #2265. The first half of #2140, saving received files, i
 - A normal exit waits until a running launch has deleted its AppContainer profile.
 
 **Detached from AppKit** (`packages/DocumentXPC`)
-- `DocumentImageImport.swift` no longer imports AppKit. Its bounded, cancellable import queue is now generic over the image type and is given its bitmap decoder. The `NSImage` decoding and the favicon initializer move to `DocumentAttributedText.swift`, which already imports AppKit. Callers keep their initializers.
+- `DocumentImageImport.swift` no longer imports AppKit. Its bounded, cancellable import queue is generic over the image type and is given its bitmap decoder. The only caller, the favicon hook in `BrowserHooksInstall.swift`, used to get an `NSImage` and turn it into a `CGImage`. It now asks for the `CGImage` directly.
 
 ## Reason
 
@@ -58,21 +58,20 @@ The Windows fixes have no pictures. Results with the packaged client on Windows 
 
 ## Confirmation
 
-**Tested on Linux x64 (Swift 6.2.3), with this branch on `loom` 8e4373c0**
+**Tested on Linux x64 (Swift 6.2.3), with this branch on `loom` 1473e982**
 - Staged and built. `ClientUploadsTests` (15, new), `ClientDownloadsTests` (26) and `ClientAppTests` (7) pass without a server. The upload tests then passed 60 runs in a row. `ImageDecodeIsolatedTests` (10) and the 9 unit tests of the media crate pass.
 - The `--sample --shot` run ends with exit code 0 and draws the chat list, an open chat and the composer with the paper clip.
 - In a real X11 window with sample chats: attached with the file dialog, sent with a caption, cancelled a photo and a document and checked that their copies were gone from the disk, removed a file from the row, switched chats during an edit, and repeated an upload in a copy-protected chat. Also tried 48 and 108 megapixel photos, a 16384 × 2000 panorama, an empty file, an unreadable one and one over 2 GB. For these checks the client had the xdg portal file dialogs, which are not in this PR.
-- `lint-portable`, `lint-platform`, `lint-native-ui`, `lint-libraries`, `lint-deps`, `lint-skin-coverage`, `lint-skin-branches` and `lint-screen-registrations` pass. `lint-swift-size` is over its ceiling on `loom` already.
-- The `DocumentXPC` queue file was built with small stand-ins for the cancellation and limit types it uses. It delivered decoded, rendered, empty and rejected inputs in order, and nothing after `cancel()`.
+- `lint-deps`, `lint-platform`, `lint-native-ui`, `lint-libraries`, `lint-skin-coverage`, `lint-skin-branches` and `lint-screen-registrations` pass. `lint-portable` (its baseline doesn't add up) and `lint-swift-size` already fail on `loom` 1473e982 without this branch.
 
-**Tested on Windows 11 x64 (Swift 6.2.3)**
+**Tested on Windows 11 x64 (Swift 6.2.3), with the same client code on `loom` 8e4373c0**
 - `stage.py` works and `--save` leaves `client.patch` unchanged. All 48 tests pass with none skipped (`ClientAppTests` 8, `ClientDownloadsTests` 25, `ClientUploadsTests` 15), and so do the 10 tests of `ImageDecodePortable`. `package.py --smoke` passes. The zip, unpacked in an empty folder, started 5 times with exit code 0 and left no process or AppContainer profile behind.
 - In the packaged client (`--sample`), files were dropped on an open chat through OLE by a small test program, with the same data object that Explorer gives. A JPEG, a PDF and a text file dropped together show a thumbnail and two tiles with name and size. Sent with a caption, only the first message has it. The cross removes each message, and its local copy disappears.
 - Read-only files and a file with a non-Latin name can be removed, or sent and cancelled. Nothing stays in the outgoing folder, and the originals keep their content and attributes. A 3000 × 100 JPEG asks before it is attached. The paper clip says to drop the files.
 - The Windows fixes, on the same code before it was put on this branch: `IsolatedProcessTests` (9) pass, and so does the new `testTimesFollowTheSystemClock`. All 144 time zones of Windows were tried, one process for each: none ends the app, and 142 agree with Windows right now. Cuba and Morocco are an hour off, because the ICU data in Swift 6.2.3 is older than the rules in Windows.
 
 **Tested on macOS 27.2 (Swift 6.4.2)**
-- The `DocumentXPC` target compiles and all 4 tests in `DocumentImageImportTests` pass (72 assertions), one of them new. That Mac has no Xcode, so they ran through a small stand-in for XCTest. Not compiled: `DocumentFaviconPoisonTests.swift`, where one return type now names `NSImage`, and the app's caller in `BrowserHooksInstall.swift`, which is unchanged.
+- The `DocumentXPC` target compiles and all 4 tests in `DocumentImageImportTests` pass (72 assertions), one of them new. That Mac has no Xcode, so they ran through a small stand-in for XCTest. `DocumentFaviconPoisonTests.swift` compiles but was not run. A sample that creates the importer as `BrowserHooksInstall.swift` now does got a 40 × 40 `CGImage` from a 40 × 40 PNG. The hook itself was not compiled, because it is part of the app.
 
 **Limits and what was not tested**
 - No upload to Telegram's servers: everything ran on the sample database, without an account. The refusals for restricted groups and slow mode were not tried in a group either.
