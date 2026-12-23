@@ -85,3 +85,29 @@ extension DocumentTextRun {
         return font
     }
 }
+
+private let bitmapFileExtensions = Set(NSBitmapImageRep.imageUnfilteredFileTypes().map { $0.lowercased() })
+
+extension DocumentImageImport where Image == NSImage {
+    public convenience init(faviconSize: CGSize, scale: CGFloat, allowSVG: Bool, client: DocumentClient = .shared) {
+        self.init { data, completion in
+            let input = DocumentFaviconInput(data: data, size: faviconSize, scale: scale, allowSVG: allowSVG)
+            return client.parseNativeValue(data: input.isValid ? DocumentWire.encode(input) ?? Data() : Data(), kind: .favicon, decode: { bytes -> DocumentImagePreview? in
+                guard let preview = DocumentWire.decode(DocumentImagePreview.self, data: bytes), preview.isValid else { return nil }
+                return preview
+            }, completion: { preview in
+                completion(preview.flatMap { value in value.makeImage().map { NSImage(cgImage: $0, size: value.size) } })
+            })
+        }
+    }
+
+    convenience init(render: @escaping (Data, @escaping (NSImage?) -> Void) -> DocumentCancellation) {
+        self.init(bitmap: { data in
+            NSBitmapImageRep(data: data).map { representation in
+                let image = NSImage(size: representation.size)
+                image.addRepresentation(representation)
+                return image
+            }
+        }, isBitmapFile: { bitmapFileExtensions.contains($0.pathExtension.lowercased()) }, render: render)
+    }
+}
